@@ -165,11 +165,11 @@ select{font:15px var(--f);padding:8px 10px;border-radius:10px;border:0;backgroun
   <div class="sheet-b">
     <ol class="steps">
       <li><span class="n" id="n1">1</span><div><b>Pasta do projeto</b><p>A pasta do seu projeto no computador (a que tem <code>.claude/agents</code>).</p><button id="pickProject">Escolher pasta</button> <span id="projName" class="note"></span></div></li>
-      <li><span class="n" id="n2">2</span><div><b>Pasta do Claude Code</b><p>Fica em <code>C:\Users\SEU_USUARIO\.claude</code> (Mac: <code>~/.claude</code>). Na janela, cole <code>%USERPROFILE%\.claude</code> na barra de endereço.</p><button id="pickClaude">Escolher pasta .claude</button> <span id="claudeName" class="note"></span></div></li>
+      <li><span class="n" id="n2">2</span><div><b>Pasta do Claude Code <span class="note">(opcional)</span></b><p>Só se você usa o Claude Code no PC. É a <b>.claude do seu usuário</b>, não a do projeto. Fica em <code>C:\Users\SEU_USUARIO\.claude</code> (Mac: <code>~/.claude</code>). Na janela, cole <code>%USERPROFILE%\.claude</code> na barra de endereço. Usa Kiro, Cursor ou outro? Pule: o bairro acompanha os arquivos que mudam.</p><button id="pickClaude">Escolher pasta .claude</button> <span id="claudeName" class="note"></span></div></li>
       <li id="sessRow" hidden><span class="n">3</span><div><b>Sessão</b><p>O histórico marcado com ★ é o mais provável.</p><select id="sessSel" aria-label="Histórico da sessão"></select></div></li>
     </ol>
     <div class="err-msg" id="setupErr"></div>
-    <button class="filled" id="btnStart" disabled>Ligar o bairro</button>
+    <button class="filled" id="btnStart" disabled>Ligar o bairro (modo pasta)</button>
     <p class="note">Funciona no Chrome e no Edge, no computador. Primeira vez? Veja a <a href="#" id="toHelp">Ajuda</a>.</p>
   </div>
 </dialog>
@@ -193,6 +193,7 @@ claude</span><button data-copy>Copiar</button></div><p>Depois peça, por exemplo
     </ol>
     <h3>Perguntas</h3>
     <details><summary>Por que os agentes do chat do Claude (app/navegador) não aparecem?</summary><p>O chat roda na nuvem. O bairro só enxerga o que o Claude Code faz no seu computador, porque lê o histórico que ele grava na pasta <code>.claude</code>.</p></details>
+    <details><summary>Uso o Kiro (ou Cursor, VS Code). Funciona?</summary><p>Sim. Escolha só a pasta do projeto e pule a pasta do Claude Code. O bairro vê os arquivos que mudam e chama o agente do setor: <code>prd</code> e <code>requirements</code> → Produto, <code>design</code>/<code>arquitetura</code> → Arquiteto, testes → QA, <code>.github</code> → DevOps, <code>.md</code> → Docs, código → Dev. Com o Claude Code dá para ver mais detalhes (qual ferramenta, perguntas para você).</p></details>
     <details><summary>Preciso instalar algo para usar o bairro?</summary><p>Não. É só esta página, aberta no Chrome ou no Edge. Quem precisa estar instalado é o Claude Code, que faz o trabalho.</p></details>
     <details><summary>Meu projeto vai para a internet?</summary><p>Não. A página só lê as pastas que você escolher, dentro do seu navegador. Nada é enviado.</p></details>
     <details><summary>Posso mudar as casas?</summary><p>Sim. Cada arquivo em <code>.claude/agents</code> vira uma mesa. Para agrupar em casas do seu jeito, crie <code>.claude/office.json</code>: <code>{"salas":[{"nome":"Engenharia","agentes":["arquiteto","desenvolvedor"]}]}</code></p></details>
@@ -232,7 +233,7 @@ function groupAgents(list) {
 }
 
 /* ============================== Mundo: bairro em grade ============================== */
-const T = 16, LW = 13, LH = 11, R = 3;      // tile, lote (com calçada), largura da rua
+const T = 16, LW = 13, LH = 11, R = 4;      // tile, lote (com calçada), largura da rua
 const ROOF = [["#B5543A","#8E3F2B"],["#3E6FA8","#2E5585"],["#4E8F4A","#3A6E37"],["#9C4F8A","#7A3C6C"],["#C9822B","#A16520"],["#5C6BC0","#4553A0"],["#2E8B83","#226A64"],["#A0522D","#7E3F22"]];
 const FACADE = ["#F3E6C8","#E3EEF8","#E6F1DD","#F4E4EF","#FFEFD6","#E7E9FA","#DDF2EF","#F6E2D3"];
 const FLOORS = [["#B07A4A","#9C6A3E"],["#8E9AA8","#7E8A98"],["#A8865E","#957352"],["#9A7B6B","#88695A"],["#C2A27A","#AE8E66"],["#8B8F6A","#7A7E5C"],["#A27E9A","#8F6C88"],["#7F946E","#6F8360"]];
@@ -342,8 +343,8 @@ function drawStatic() {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (grid[y][x] === 3 || cross.has(key2(x, y))) {
     px(c, x * T, y * T, T, T, "#3D4249"); if ((x * 7 + y * 13) % 5 === 0) px(c, x * T + 5, y * T + 9, 2, 1, "#474C54");
   }
-  for (const y0 of roads.h) for (let x = 0; x < W; x++) if (!roads.v.some(x0 => x >= x0 && x < x0 + R) && !cross.has(key2(x, y0 + 1))) { px(c, x * T + 2, (y0 + 1) * T + 7, 8, 2, "#E9E3C9"); }
-  for (const x0 of roads.v) for (let y = 0; y < H; y++) if (!roads.h.some(y0 => y >= y0 && y < y0 + R) && !cross.has(key2(x0 + 1, y))) { px(c, (x0 + 1) * T + 7, y * T + 2, 2, 8, "#E9E3C9"); }
+  for (const y0 of roads.h) for (let x = 0; x < W; x++) if (!roads.v.some(x0 => x >= x0 && x < x0 + R) && !cross.has(key2(x, y0 + 1))) { px(c, x * T + 3, y0 * T + 31, 10, 2, "#E9C46A"); }
+  for (const x0 of roads.v) for (let y = 0; y < H; y++) if (!roads.h.some(y0 => y >= y0 && y < y0 + R) && !cross.has(key2(x0 + 1, y))) { px(c, x0 * T + 31, y * T + 3, 2, 10, "#E9C46A"); }
   for (const kk of cross) { const [x, y] = kk.split(",").map(Number); const vertRoad = roads.v.some(x0 => x >= x0 && x < x0 + R);
     if (vertRoad) for (let i = 0; i < 4; i++) px(c, x * T + 1, y * T + 1 + i * 4, 14, 2, "#F4F4F0");
     else for (let i = 0; i < 4; i++) px(c, x * T + 1 + i * 4, y * T + 1, 2, 14, "#F4F4F0"); }
@@ -476,66 +477,94 @@ function update(dt) {
     if (!p.path.length) { p.moving = false; continue; }
     const n = p.path[0];
     if (cross.has(key2(n.x, n.y)) && carNear(n)) { p.moving = false; continue; } // espera o carro passar
-    const sp = 90 * dt, tx = n.x * T + 8, ty = n.y * T + 14, dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy);
+    const sp = 110 * dt, tx = n.x * T + 8, ty = n.y * T + 14, dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy);
     p.moving = true; p.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
     if (d <= sp) { p.x = tx; p.y = ty; p.path.shift(); if (!p.path.length) { p.moving = false; const w = p.wait; p.wait = null; w && w(); } }
     else { p.x += dx / d * sp; p.y += dy / d * sp; }
   }
   updateCars(dt, occ); updateCat(dt);
 }
-function carNear(tile) { for (const c of cars) { const cx = c.axis === "h" ? c.pos / T : c.lane + .5, cy = c.axis === "h" ? c.lane + .5 : c.pos / T; if (Math.abs(cx - tile.x - .5) < 1.6 && Math.abs(cy - tile.y - .5) < 1.6) return true; } return false; }
+/* carros: 2 faixas por rua, mão do Brasil (pela direita) */
+const CW = 24;
+const carLen = c => c.type === "bus" ? 74 : c.type === "pamonha" ? 52 : 42;
+function carBox(c) { const L = carLen(c); return c.axis === "h" ? { x: c.pos - L / 2, y: c.lc - CW / 2, w: L, h: CW } : { x: c.lc - CW / 2, y: c.pos - L / 2, w: CW, h: L }; }
+const overlap = (a, b, m = 0) => a.x < b.x + b.w + m && a.x + a.w + m > b.x && a.y < b.y + b.h + m && a.y + a.h + m > b.y;
+function carNear(tile) { const t = { x: tile.x * T - 2, y: tile.y * T - 2, w: T + 4, h: T + 4 }; return cars.some(c => overlap(carBox(c), t)); }
+// cruzamentos que o carro ocupa (corpo + folga à frente)
+function junctions(c, ahead) {
+  const L = carLen(c), a = c.pos - L / 2 - (c.dir < 0 ? ahead : 0), b = c.pos + L / 2 + (c.dir > 0 ? ahead : 0), out = [];
+  (c.axis === "h" ? roads.v : roads.h).forEach((r, i) => { if (a < (r + R) * T && b > r * T) out.push(c.axis === "h" ? i + "," + c.road : c.road + "," + i); });
+  return out;
+}
 let cars = [];
 const CAR_COLORS = ["#E74C3C","#3498DB","#F1C40F","#2ECC71","#ECF0F1","#9B59B6","#E67E22","#1ABC9C"];
 function makeCars() {
-  cars = [];
-  const lanes = [];
-  roads.h.forEach(y0 => { lanes.push({ axis: "h", lane: y0, dir: -1 }); lanes.push({ axis: "h", lane: y0 + 2, dir: 1 }); });
-  roads.v.forEach(x0 => { lanes.push({ axis: "v", lane: x0, dir: -1 }); lanes.push({ axis: "v", lane: x0 + 2, dir: 1 }); });
-  const n = Math.min(14, Math.max(4, Math.round(lanes.length * .55)));
-  for (let i = 0; i < n; i++) {
+  cars = []; const lanes = [];
+  roads.h.forEach((y0, i) => { lanes.push({ axis: "h", road: i, dir: -1, lc: y0 * T + 16 }); lanes.push({ axis: "h", road: i, dir: 1, lc: y0 * T + 48 }); });
+  roads.v.forEach((x0, i) => { lanes.push({ axis: "v", road: i, dir: 1, lc: x0 * T + 16 }); lanes.push({ axis: "v", road: i, dir: -1, lc: x0 * T + 48 }); });
+  const n = Math.min(16, Math.max(5, Math.round(lanes.length * .6))), types = ["pamonha", "car", "car", "bus"];
+  for (let i = 0; i < n; i++) for (let t = 0; t < 40; t++) {
     const l = lanes[Math.floor(Math.random() * lanes.length)], len = (l.axis === "h" ? W : H) * T;
-    cars.push({ ...l, pos: Math.random() * len, speed: rnd(38, 70), color: CAR_COLORS[i % CAR_COLORS.length], type: i === 0 ? "pamonha" : (i === 3 ? "bus" : "car"), say: "", sayAt: 0, next: performance.now() + rnd(4000, 12000) });
+    const c = { ...l, pos: rnd(40, len - 40), speed: rnd(42, 68), color: CAR_COLORS[i % CAR_COLORS.length], type: types[i] || "car", say: "", sayAt: 0, next: performance.now() + rnd(4000, 12000), holds: new Set(), wait: 0, stopped: false };
+    if (cars.some(o => overlap(carBox(o), carBox(c), 14)) || junctions(c, 4).length) continue;
+    cars.push(c); break;
   }
 }
 function updateCars(dt, occ) {
-  const now = performance.now();
+  const now = performance.now(), crossOcc = [...occ].filter(k => cross.has(k)).map(k => k.split(",").map(Number));
   for (const c of cars) {
-    const len = (c.axis === "h" ? W : H) * T, size = c.type === "bus" ? 44 : 28;
-    // para na faixa se tem pedestre logo à frente
-    const front = c.pos + c.dir * (size / 2 + 4), ft = Math.floor(front / T);
+    const L = carLen(c), len = (c.axis === "h" ? W : H) * T, front = c.pos + c.dir * L / 2;
     let stop = false;
-    for (let d = 0; d <= 1 && !stop; d++) {
-      const along = ft + c.dir * d;
-      for (let w = -2; w <= 2; w++) { const tx = c.axis === "h" ? along : c.lane + w, ty = c.axis === "h" ? c.lane + w : along; if (cross.has(key2(tx, ty)) && occ.has(key2(tx, ty))) { stop = true; break; } }
+    // 1) pedestre na faixa logo à frente
+    const roadC = (c.axis === "h" ? roads.h[c.road] : roads.v[c.road]) * T + R * T / 2;
+    for (const [tx, ty] of crossOcc) {
+      const al = c.axis === "h" ? tx : ty, cr = c.axis === "h" ? ty : tx;
+      if (Math.abs(cr * T + 8 - roadC) > R * T / 2) continue;
+      const gap = c.dir > 0 ? al * T - front : front - (al * T + T);
+      if (gap >= 3 && gap <= 28) { stop = true; break; }
     }
+    // 2) carro da frente na mesma faixa: mantém distância
+    if (!stop) for (const o of cars) { if (o === c || o.axis !== c.axis || o.lc !== c.lc) continue; const d = (o.pos - c.pos) * c.dir; if (d > 0 && d < (L + carLen(o)) / 2 + 12) { stop = true; break; } }
+    // 3) cruzamento: só entra se nenhum carro da outra rua estiver nele
+    const want = junctions(c, 14);
+    if (!stop) for (const j of want) if (!c.holds.has(j) && cars.some(o => o !== c && o.axis !== c.axis && o.holds.has(j))) { stop = true; break; }
+    c.wait = stop ? c.wait + dt : 0; if (c.wait > 9) stop = false; // nunca trava para sempre
+    c.holds = new Set(stop ? junctions(c, 0) : want);
     c.stopped = stop;
-    if (!stop) { c.pos += c.dir * c.speed * dt; if (c.pos > len + 40) c.pos = -40; if (c.pos < -40) c.pos = len + 40; }
+    if (!stop) {
+      let np = c.pos + c.dir * c.speed * dt;
+      if (np > len + L || np < -L) { // sai de um lado, volta do outro (se tiver espaço)
+        const entry = np > len + L ? -L : len + L, ghost = { ...c, pos: entry };
+        if (!cars.some(o => o !== c && o.lc === c.lc && o.axis === c.axis && overlap(carBox(o), carBox(ghost), 16))) { np = entry; c.holds.clear(); } else np = c.pos;
+      }
+      c.pos = np;
+    }
     if (c.type === "pamonha" && now > c.next) { c.say = "Olha a pamonha! Pamonha fresquinha!"; c.sayAt = now; c.next = now + rnd(14000, 24000); }
     if (c.say && now - c.sayAt > 3800) c.say = "";
   }
 }
 function drawCar(c, car) {
-  const L = car.type === "bus" ? 44 : 28, Wd = 14;
-  let x, y, w, h; if (car.axis === "h") { x = car.pos - L / 2; y = car.lane * T + 1; w = L; h = Wd; } else { x = car.lane * T + 1; y = car.pos - L / 2; w = Wd; h = L; }
-  const col = car.type === "pamonha" ? "#F4D03F" : car.type === "bus" ? "#2E86C1" : car.color;
-  px(c, x + 1, y + 2, w, h, "rgba(0,0,0,.3)");
-  px(c, x, y, w, h, "#14161C"); px(c, x + 1, y + 1, w - 2, h - 2, col);
-  const front = car.dir > 0;
-  if (car.axis === "h") {
-    const wx = front ? x + w - 9 : x + 4; px(c, wx, y + 3, 5, h - 6, "#AED6F1");
-    px(c, x + 9, y + 3, w - 18, h - 6, shade(col, -30));
-    px(c, front ? x + w - 2 : x, y + 2, 2, 3, "#FFF3B0"); px(c, front ? x + w - 2 : x, y + h - 5, 2, 3, "#FFF3B0");
-    px(c, x + 4, y - 1, 5, 2, "#111"); px(c, x + w - 9, y - 1, 5, 2, "#111"); px(c, x + 4, y + h - 1, 5, 2, "#111"); px(c, x + w - 9, y + h - 1, 5, 2, "#111");
-    if (car.type === "bus") for (let i = 0; i < 4; i++) px(c, x + 8 + i * 8, y + 3, 5, 3, "#D6EAF8");
-    if (car.type === "pamonha") { px(c, x + w / 2 - 3, y + h / 2 - 3, 6, 6, "#7F8C8D"); px(c, x + w / 2 - 2, y + h / 2 - 2, 4, 4, "#2C3E50"); }
+  const L = carLen(car), Wd = CW, b = carBox(car), hz = car.axis === "h";
+  // desenha no "sistema do carro": u = comprimento (frente em u=L), v = largura
+  const r = (u, v, lu, lv, col) => { if (hz) px(c, car.dir > 0 ? b.x + u : b.x + L - u - lu, b.y + v, lu, lv, col); else px(c, b.x + v, car.dir > 0 ? b.y + u : b.y + L - u - lu, lv, lu, col); };
+  const col = car.type === "pamonha" ? "#F2F2F2" : car.type === "bus" ? "#2E86C1" : car.color, dk = shade(col, -38), lt = shade(col, 28);
+  px(c, b.x + 2, b.y + 3, b.w, b.h, "rgba(0,0,0,.28)");
+  const wheels = car.type === "bus" ? [6, 22, L - 16] : [5, L - 14];
+  for (const u of wheels) { r(u, -1, 9, 3, "#111"); r(u, Wd - 2, 9, 3, "#111"); }
+  r(0, 0, L, Wd, "#14161C"); r(1, 1, L - 2, Wd - 2, col);
+  if (car.type === "bus") {
+    for (let u = 6; u < L - 14; u += 9) { r(u, 2, 6, 3, "#BFE3F7"); r(u, Wd - 5, 6, 3, "#BFE3F7"); }
+    r(4, 7, L - 20, Wd - 14, "#F4F4F0"); r(L - 9, 3, 5, Wd - 6, "#AED6F1"); r(8, Wd / 2 - 1, L - 28, 2, "#2E86C1");
+  } else if (car.type === "pamonha") {
+    r(L - 20, 2, 17, Wd - 4, "#F7F7F7"); r(L - 9, 3, 4, Wd - 6, "#AED6F1"); r(L - 19, 4, 8, Wd - 8, "#DADADA");
+    r(2, 2, L - 23, Wd - 4, "#6B4E2E"); for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) r(4 + i * 4, 4 + j * 6, 3, 4, (i + j) % 2 ? "#F4D03F" : "#7DBE45");
+    r(L - 17, Wd / 2 - 3, 5, 6, "#7F8C8D"); r(L - 16, Wd / 2 - 2, 3, 4, "#2C3E50");
   } else {
-    const wy = front ? y + h - 9 : y + 4; px(c, x + 3, wy, w - 6, 5, "#AED6F1");
-    px(c, x + 3, y + 9, w - 6, h - 18, shade(col, -30));
-    px(c, x + 2, front ? y + h - 2 : y, 3, 2, "#FFF3B0"); px(c, x + w - 5, front ? y + h - 2 : y, 3, 2, "#FFF3B0");
-    px(c, x - 1, y + 4, 2, 5, "#111"); px(c, x - 1, y + h - 9, 2, 5, "#111"); px(c, x + w - 1, y + 4, 2, 5, "#111"); px(c, x + w - 1, y + h - 9, 2, 5, "#111");
-    if (car.type === "bus") for (let i = 0; i < 4; i++) px(c, x + 3, y + 8 + i * 8, 3, 5, "#D6EAF8");
-    if (car.type === "pamonha") { px(c, x + w / 2 - 3, y + h / 2 - 3, 6, 6, "#7F8C8D"); px(c, x + w / 2 - 2, y + h / 2 - 2, 4, 4, "#2C3E50"); }
+    r(L - 11, 2, 9, Wd - 4, lt); r(L - 17, 3, 6, Wd - 6, "#AED6F1"); r(L - 15, 5, 1, Wd - 12, "#E8F6FF");
+    r(10, 3, L - 27, Wd - 6, dk); r(6, 4, 4, Wd - 8, "#9CCBE8"); r(L - 19, -1, 3, 2, "#14161C"); r(L - 19, Wd - 1, 3, 2, "#14161C");
   }
+  r(L - 2, 3, 2, 4, "#FFF3B0"); r(L - 2, Wd - 7, 2, 4, "#FFF3B0");
+  const tail = car.stopped ? "#FF3B30" : "#A93226"; r(0, 3, car.stopped ? 2 : 1, 4, tail); r(0, Wd - 7, car.stopped ? 2 : 1, 4, tail);
 }
 function updateCat(dt) {
   const praca = lots.find(l => l.kind === "praca") || lots.find(l => l.kind === "vila");
@@ -642,7 +671,7 @@ function textPass(now, ps) {
     else if (p.loc === "desk") dots(X, top, fs, now);
     else if (p.loc === "cafe") bubble("☕ esperando…", X, top, fs - 2, false);
   }
-  for (const car of cars) if (car.say) { const X = sx(car.axis === "h" ? car.pos : car.lane * T + 8), Y = sx(car.axis === "h" ? car.lane * T : car.pos - 16); bubble(car.say, X, Y - 4, fs - 1, false); }
+  for (const car of cars) if (car.say) { const X = sx(car.axis === "h" ? car.pos : car.lc), Y = sx(car.axis === "h" ? car.lc - 14 : car.pos - carLen(car) / 2); bubble(car.say, X, Y - 4, fs - 1, false); }
   if (cat && cat.say) bubble(cat.say, sx(cat.x), sx(cat.y - 12), fs - 2, false);
   ctx.textAlign = "left";
 }
@@ -721,7 +750,7 @@ async function leave(key, ok) {
   const p = people.get(key); if (!p) return;
   const job = ++p.job; p.loc = "walk"; p.carry = ok; say(key, ok ? "Entregue!" : "Deu ruim…", !ok);
   await goTo(p, delivery); if (job !== p.job) return; p.dir = "up"; await sleep(900); if (job !== p.job) return; p.carry = false; say(key, "");
-  if (tasks.size > 0 || stations.get(BOSS.key)?.kind === "busy") await goCafe(p, job); else await goHome(p, job);
+  if (tasks.size > 0 || watch.active.size > 0 || stations.get(BOSS.key)?.kind === "busy") await goCafe(p, job); else await goHome(p, job);
 }
 function freeSeat(key) { cafeSeats.forEach(s => { if (s.who === key) s.who = null; }); }
 async function goCafe(p, job) {
@@ -902,7 +931,7 @@ async function poll() {
   } catch (e) { $("#setupErr").textContent = "Erro lendo o histórico: " + e.message; }
 }
 async function startLive() {
-  stopDemo(); await loadAgents(); resetOffice();
+  stopDemo(); stopWatch(); await loadAgents(); resetOffice();
   $("#feed").innerHTML = ""; $("#deliv").innerHTML = '<li class="empty">Nenhum arquivo ainda.</li>'; delivSeen.clear();
   tasks.clear(); uuidAgent.clear(); fs.subs.clear();
   $("#heroTitle").textContent = fs.project.name; $("#subtitle").textContent = `${agents.length} agente(s) encontrados em .claude/agents.`;
@@ -928,34 +957,128 @@ document.querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => {
   const t = b.previousElementSibling.textContent; try { await navigator.clipboard.writeText(t); b.textContent = "Copiado"; } catch { const r = document.createRange(); r.selectNodeContents(b.previousElementSibling); getSelection().removeAllRanges(); getSelection().addRange(r); b.textContent = "Ctrl+C"; }
   setTimeout(() => b.textContent = "Copiar", 1600);
 });
+/* ---------- Modo "só a pasta do projeto": olha os arquivos que mudam (Kiro, Cursor, VS Code, Claude Code...) ---------- */
+const watch = { timer: null, mt: new Map(), first: true, busy: false, last: new Map(), active: new Set() };
+const SKIP = /^(node_modules|\.git|dist|build|out|\.next|\.vercel|\.netlify|coverage|\.cache|\.turbo|vendor|\.venv|venv|__pycache__|\.sfdx|\.sf|target|\.idea|\.vscode)$/i;
+async function scanDir(dir, pre, depth, out) {
+  if (depth > 7 || out.length > 3000) return;
+  for await (const [n, h] of dir.entries()) {
+    if (out.length > 3000) return;
+    if (h.kind === "directory") { if (SKIP.test(n) || (n.startsWith(".") && !/^\.(github|kiro|claude)$/i.test(n))) continue; await scanDir(h, pre + n + "/", depth + 1, out); }
+    else if (!/\.(log|lock|map|png|jpe?g|gif|webp|ico|mp[34]|zip)$/i.test(n) && n !== "package-lock.json") out.push([pre + n, h]);
+  }
+}
+function roleFor(path) {
+  const p = path.toLowerCase();
+  const rules = [
+    [/\.kiro\/specs\/.*requirements/, "produto-pm"], [/\.kiro\/specs\/.*design/, "arquiteto"], [/\.kiro\/specs\/.*tasks/, "scrum-master"],
+    [/(^|\/)(brief|pesquisa|mercado|personas?)[^/]*$/, "analista-negocios"], [/prd|requisitos|requirements/, "produto-pm"],
+    [/ux|ui-|telas|wireframe|design-system|figma/, "ux-ui"], [/arquitetura|architecture|adr/, "arquiteto"], [/tarefas|backlog|sprint|roadmap/, "scrum-master"],
+    [/test|__tests__|e2e|cypress|playwright|\.spec\./, "qa-tester"], [/seguran|security|\.env|rls|polic/, "seguranca"],
+    [/\.github\/|docker|deploy|vercel\.json|netlify|supabase\/(migrations|config)|\.ya?ml$/, "devops"],
+    [/marketing|landing|seo|lancamento|launch/, "marketing"], [/vendas|pricing|precos?\b|planos/, "vendas"],
+    [/readme|changelog|docs\/|\.md$/, "documentador"],
+  ];
+  for (const [re, k] of rules) if (re.test(p)) return k;
+  return "desenvolvedor";
+}
+function agentForPath(path) {
+  const k = roleFor(path);
+  if (agents.some(a => a.key === k)) return k;
+  if (agents.some(a => a.key === "desenvolvedor")) return "desenvolvedor";
+  return agents[0]?.key || null;
+}
+async function watchTick() {
+  if (watch.busy) return; watch.busy = true;
+  try {
+    const files = []; await scanDir(fs.project, "", 0, files);
+    const now = Date.now(), changed = [];
+    for (const [path, h] of files) {
+      let f; try { f = await h.getFile(); } catch { continue; }
+      const old = watch.mt.get(path); watch.mt.set(path, f.lastModified);
+      if (!watch.first && old !== f.lastModified) changed.push(path);
+    }
+    watch.first = false;
+    for (const path of changed.slice(0, 6)) {
+      const key = agentForPath(path); if (!key) continue;
+      watch.last.set(key, now);
+      deliver(path, nameOf(key)); log(`<b>${esc(nameOf(key))}</b> mexeu em ${esc(path)}`);
+      setDesk(BOSS.key, "", "busy");
+      if (!watch.active.has(key)) { watch.active.add(key); setDesk(key, "", "busy"); say(BOSS.key, "Opa, mexeram no projeto!"); enter(key).then(() => say(key, "Editando " + base(path))); }
+      else say(key, "Editando " + base(path));
+    }
+    for (const key of [...watch.active]) if (now - (watch.last.get(key) || 0) > 25000) {
+      watch.active.delete(key); setDesk(key, "", "done");
+      if (!watch.active.size) { setDesk(BOSS.key, "", "idle"); say(BOSS.key, "Tudo calmo por aqui."); setTimeout(sendCafeHome, 4000); }
+      leave(key, true);
+    }
+  } catch (e) { log("Erro lendo a pasta: " + esc(e.message), "err"); }
+  watch.busy = false;
+}
+function stopWatch() { clearInterval(watch.timer); watch.timer = null; watch.active.clear(); }
+async function startWatch() {
+  stopDemo(); clearInterval(fs.timer); stopWatch(); await loadAgents();
+  const own = agents.length; if (!own) agents = DEMO_AGENTS.slice();
+  resetOffice(); tasks.clear(); delivSeen.clear();
+  $("#feed").innerHTML = ""; $("#deliv").innerHTML = '<li class="empty">Nenhum arquivo ainda.</li>';
+  $("#heroTitle").textContent = fs.project.name;
+  $("#subtitle").textContent = (own ? `${own} agente(s) do projeto. ` : "O projeto não tem .claude/agents, então usei a equipe padrão. ") + "Modo pasta: quando um arquivo muda, o agente do setor vai trabalhar.";
+  setStatus("live", "Ao vivo (pasta)");
+  watch.mt.clear(); watch.first = true; watch.last.clear();
+  liveAnimate = true; await watchTick(); watch.timer = setInterval(watchTick, 3000);
+  log("Conectado à pasta. Salve qualquer arquivo do projeto para ver alguém sair de casa."); closeSetup();
+}
+
 $("#pickProject").onclick = async () => { try { fs.project = await showDirectoryPicker({ id: "proj", mode: "read" }); $("#projName").textContent = fs.project.name; $("#n1").classList.add("ok"); $("#n1").textContent = "✓"; saveHandle("project", fs.project); await maybeList(); } catch (e) { if (e.name !== "AbortError") $("#setupErr").textContent = e.message; } };
-$("#pickClaude").onclick = async () => { try { fs.claude = await showDirectoryPicker({ id: "claude", mode: "read" }); $("#claudeName").textContent = fs.claude.name; $("#n2").classList.add("ok"); $("#n2").textContent = "✓"; saveHandle("claude", fs.claude); await maybeList(); } catch (e) { if (e.name !== "AbortError") $("#setupErr").textContent = e.message; } };
+$("#pickClaude").onclick = async () => {
+  try {
+    const h = await showDirectoryPicker({ id: "claude", mode: "read" });
+    if (!(await getDir(h, "projects")) && h.name !== "projects") {
+      fs.claude = null; $("#claudeName").textContent = ""; $("#n2").classList.remove("ok"); $("#n2").textContent = "2";
+      $("#setupErr").textContent = (await getDir(h, "agents")) || (await getDir(h, "commands"))
+        ? "Essa é a .claude do PROJETO. A do Claude Code fica na pasta do seu usuário: C:\\Users\\SEU_USUARIO\\.claude. Se ela não existe, você não usa o Claude Code no PC — pode pular este passo."
+        : "Essa pasta não tem o histórico do Claude Code (falta a pasta 'projects'). Pode pular este passo.";
+      return;
+    }
+    fs.claude = h; $("#claudeName").textContent = h.name; $("#n2").classList.add("ok"); $("#n2").textContent = "✓"; saveHandle("claude", h); await maybeList();
+  } catch (e) { if (e.name !== "AbortError") $("#setupErr").textContent = e.message; }
+};
 let sessions = [];
 async function maybeList() {
-  $("#setupErr").textContent = ""; if (!fs.project || !fs.claude) return;
+  $("#setupErr").textContent = ""; $("#btnStart").disabled = !fs.project;
+  $("#btnStart").textContent = fs.claude ? "Ligar o bairro" : "Ligar o bairro (modo pasta)";
+  if (!fs.project || !fs.claude) { $("#sessRow").hidden = true; sessions = []; return; }
   try {
     sessions = await listSessions(); const sel = $("#sessSel"); sel.innerHTML = "";
     sessions.forEach((s, i) => { const o = document.createElement("option"); o.value = i; o.textContent = (s.match ? "★ " : "") + s.n + (s.latest ? " — " + new Date(s.latest).toLocaleString("pt-BR") : ""); sel.appendChild(o); });
-    $("#sessRow").hidden = !sessions.length; $("#btnStart").disabled = !sessions.length;
-    if (!sessions.length) $("#setupErr").textContent = "Nenhum histórico encontrado. Rode o Claude Code ao menos uma vez nesse projeto.";
+    $("#sessRow").hidden = !sessions.length;
+    if (!sessions.length) { $("#setupErr").textContent = "Nenhum histórico do Claude Code. Vou usar o modo pasta."; $("#btnStart").textContent = "Ligar o bairro (modo pasta)"; }
   } catch (e) { $("#setupErr").textContent = e.message; }
 }
-$("#btnStart").onclick = async () => { const s = sessions[+$("#sessSel").value]; if (!s) return; fs.sessDir = s.h; saveHandle("sess", s.n); await startLive(); };
+$("#btnStart").onclick = async () => {
+  const s = sessions[+$("#sessSel").value];
+  if (fs.claude && s) { stopWatch(); fs.sessDir = s.h; saveHandle("sess", s.n); saveHandle("mode", "claude"); await startLive(); }
+  else { saveHandle("mode", "pasta"); await startWatch(); }
+};
 $("#btnReconnect").onclick = async () => {
   try {
-    for (const h of [fs.project, fs.claude]) if ((await h.requestPermission({ mode: "read" })) !== "granted") throw new Error("permissão negada");
-    const name = await loadHandle("sess"); sessions = await listSessions(); const s = sessions.find(x => x.n === name) || sessions[0]; if (!s) throw new Error("histórico não encontrado");
-    fs.sessDir = s.h; $("#btnReconnect").hidden = true; await startLive();
+    if ((await fs.project.requestPermission({ mode: "read" })) !== "granted") throw new Error("permissão negada");
+    $("#btnReconnect").hidden = true;
+    if ((await loadHandle("mode")) !== "claude" || !fs.claude) return await startWatch();
+    if ((await fs.claude.requestPermission({ mode: "read" })) !== "granted") throw new Error("permissão negada");
+    const name = await loadHandle("sess"); sessions = await listSessions(); const s = sessions.find(x => x.n === name) || sessions[0];
+    if (!s) return await startWatch();
+    fs.sessDir = s.h; await startLive();
   } catch (e) { openSetup(); $("#setupErr").textContent = "Não deu para reconectar: " + e.message; }
 };
-(async () => { if (!supported) return; const p = await loadHandle("project"), c = await loadHandle("claude"); if (p && c) { fs.project = p; fs.claude = c; $("#btnReconnect").hidden = false; $("#btnReconnect").textContent = "Reconectar " + p.name; } })();
+(async () => { if (!supported) return; const p = await loadHandle("project"), c = await loadHandle("claude"); if (p) { fs.project = p; fs.claude = c; $("#btnReconnect").hidden = false; $("#btnReconnect").textContent = "Reconectar " + p.name; } })();
 
 /* ============================== Demonstração ============================== */
 const DEMO_AGENTS = ["analista-negocios","produto-pm","ux-ui","arquiteto","scrum-master","desenvolvedor","qa-tester","seguranca","devops","marketing","vendas","documentador"].map(key => ({ key, name: pretty(key), desc: "" }));
 let demoRun = 0;
 function stopDemo() { demoRun++; }
 async function demo() {
-  clearInterval(fs.timer); const run = ++demoRun, ok = () => run === demoRun;
+  clearInterval(fs.timer); stopWatch(); const run = ++demoRun, ok = () => run === demoRun;
   agents = DEMO_AGENTS; roomsCfg = null; resetOffice(); tasks.clear(); uuidAgent.clear(); delivSeen.clear();
   $("#feed").innerHTML = ""; $("#deliv").innerHTML = '<li class="empty">Nenhum arquivo ainda.</li>';
   $("#heroTitle").textContent = "Bairro dos Agentes"; $("#subtitle").textContent = "Demonstração com os 12 agentes do pacote empresa-ia. Cada setor é uma casa; quem espera vai para o Café; sem trabalho, todo mundo volta para casa.";
