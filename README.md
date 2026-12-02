@@ -1,4 +1,4 @@
-# office.ai — Escritório dos Agentes
+# Bairro dos Agentes
 
 Veja os agentes do **Claude Code** trabalhando no seu projeto, como bonequinhos num escritório em pixel art.
 
@@ -21,3 +21,11 @@ Crie `.claude/office.json` no projeto:
 ```json
 { "salas": [ { "nome": "Engenharia", "agentes": ["arquiteto", "desenvolvedor"] } ] }
 ```
+
+
+## Novidades
+- Virou um **bairro**: cada setor é uma casa, agentes moram na Vila, atravessam a rua na faixa, carros param para eles.
+- Quem espera outro agente vai para o **Café**; sem trabalho, volta para casa.
+- Botão **Telhados / Por dentro**.
+- Botão **Ajuda** com o passo a passo.
+- Pacote `empresa-ia.zip` (12 agentes) incluído para download.
