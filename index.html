@@ -1,0 +1,698 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Escritório dos Agentes</title>
+<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen&display=swap">
+<style>
+/* Layout: barra translúcida fixa (estilo Apple); cartão do mapa com zoom; listas agrupadas abaixo; folha modal para conectar */
+:root{
+  --bg:#F2F2F7; --surface:#FFFFFF; --surface-2:#F2F2F7; --label:#000000; --label-2:rgba(60,60,67,.6); --sep:rgba(60,60,67,.18);
+  --tint:#007AFF; --tint-soft:rgba(0,122,255,.12); --green:#34C759; --orange:#FF9500; --red:#FF3B30; --fill:rgba(120,120,128,.12);
+  --bar:rgba(249,249,251,.78); --shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.06);
+  --f:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI Variable","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#000000; --surface:#1C1C1E; --surface-2:#2C2C2E; --label:#FFFFFF; --label-2:rgba(235,235,245,.6); --sep:rgba(84,84,88,.6);
+  --tint:#0A84FF; --tint-soft:rgba(10,132,255,.18); --green:#30D158; --orange:#FF9F0A; --red:#FF453A; --fill:rgba(120,120,128,.24);
+  --bar:rgba(22,22,24,.72); --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#000000; --surface:#1C1C1E; --surface-2:#2C2C2E; --label:#FFFFFF; --label-2:rgba(235,235,245,.6); --sep:rgba(84,84,88,.6);
+  --tint:#0A84FF; --tint-soft:rgba(10,132,255,.18); --green:#30D158; --orange:#FF9F0A; --red:#FF453A; --fill:rgba(120,120,128,.24);
+  --bar:rgba(22,22,24,.72); --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35); color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--label);font:15px/1.4 var(--f);-webkit-font-smoothing:antialiased;letter-spacing:-.01em}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:60;background:var(--bar)}
+.wrap{max-width:1440px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 32px}
+/* barra */
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:50;background:var(--bar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:.5px solid var(--sep)}
+.bar-in{max-width:1440px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.bar h1{font-size:17px;font-weight:600;margin:0;letter-spacing:-.02em}
+.bar .sp{flex:1}
+.status{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--label-2)}
+.status i{width:8px;height:8px;border-radius:50%;background:var(--label-2)}
+.status.live i{background:var(--green);box-shadow:0 0 0 3px color-mix(in srgb,var(--green) 25%,transparent)}
+.status.demo i{background:var(--orange)}
+button{font:500 15px var(--f);letter-spacing:-.01em;border:0;border-radius:10px;padding:8px 14px;cursor:pointer;background:var(--fill);color:var(--tint);min-height:36px;transition:transform .12s,opacity .12s}
+button:active{transform:scale(.97);opacity:.8}
+button.filled{background:var(--tint);color:#fff}
+button.plain{background:none;padding-inline:6px}
+button:focus-visible{outline:3px solid color-mix(in srgb,var(--tint) 55%,transparent);outline-offset:2px}
+/* título grande */
+.hero{padding:22px 0 14px}
+.hero h2{font-size:clamp(26px,4vw,34px);font-weight:700;letter-spacing:-.03em;margin:0;text-wrap:balance}
+.hero p{margin:4px 0 0;color:var(--label-2);font-size:15px}
+/* mapa */
+.mapcard{position:relative;background:#11141B;border-radius:18px;box-shadow:var(--shadow);overflow:hidden}
+.map{overflow:auto;max-height:78vh;cursor:grab;touch-action:pan-x pan-y;overscroll-behavior:contain;line-height:0}
+.map.drag{cursor:grabbing}
+canvas{display:block;image-rendering:pixelated;margin:0 auto}
+.zoom{position:absolute;right:12px;bottom:12px;display:flex;gap:2px;padding:4px;border-radius:14px;background:rgba(30,30,32,.62);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.zoom button{background:none;color:#fff;min-width:36px;padding:6px 10px;font-weight:600}
+/* listas agrupadas */
+.groups{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;margin-top:24px}
+@media (max-width:860px){.groups{grid-template-columns:minmax(0,1fr)}}
+.group h3{font-size:13px;font-weight:400;text-transform:uppercase;letter-spacing:.02em;color:var(--label-2);margin:0 0 6px 16px}
+.list{list-style:none;margin:0;padding:0;background:var(--surface);border-radius:12px;overflow:auto;max-height:340px;box-shadow:var(--shadow)}
+.list li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px;padding:11px 16px;font-size:14px;position:relative}
+.list li+li::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--sep)}
+.list time{color:var(--label-2);font-variant-numeric:tabular-nums;font-size:13px}
+.list .err{color:var(--red)}
+.list.deliv li{grid-template-columns:minmax(0,1fr) auto}
+.list.deliv li span:first-child{font-family:var(--mono);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list.deliv li span:last-child{color:var(--label-2);font-size:13px}
+.list .empty{display:block;color:var(--label-2);text-align:center;padding:18px}
+.foot{margin-top:18px;color:var(--label-2);font-size:12px;text-align:center}
+/* folha modal */
+dialog{border:0;padding:0;border-radius:16px;background:var(--surface);color:var(--label);width:min(560px,calc(100vw - 32px));box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.sheet-h{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:.5px solid var(--sep)}
+.sheet-h h2{font-size:17px;font-weight:600;margin:0}
+.sheet-b{padding:16px;display:grid;gap:16px;max-height:75vh;overflow:auto}
+.steps{list-style:none;margin:0;padding:0;background:var(--surface-2);border-radius:12px}
+.steps li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;padding:14px;position:relative}
+.steps li+li::before{content:"";position:absolute;top:0;left:52px;right:0;border-top:.5px solid var(--sep)}
+.steps .n{width:28px;height:28px;border-radius:50%;background:var(--tint);color:#fff;font-weight:600;font-size:14px;display:grid;place-items:center}
+.steps .n.ok{background:var(--green)}
+.steps b{display:block;font-weight:600;margin-bottom:2px}
+.steps p{margin:0 0 8px;color:var(--label-2);font-size:13px}
+.steps code{font-family:var(--mono);font-size:12px;background:var(--fill);padding:1px 6px;border-radius:6px;overflow-wrap:anywhere}
+select{font:15px var(--f);padding:8px 10px;border-radius:10px;border:0;background:var(--surface-2);color:var(--label);width:100%}
+.err-msg{color:var(--red);font-size:13px}
+.note{color:var(--label-2);font-size:13px;margin:0}
+button:disabled{opacity:.4;cursor:default;transform:none}
+@media (max-width:520px){.bar-in{flex-wrap:nowrap;gap:8px}#statusTxt{display:none}.bar h1{font-size:16px}button{padding:7px 10px;font-size:14px}#btnReconnect{display:none!important}}
+@media (prefers-reduced-motion:reduce){button{transition:none}}
+</style>
+</head>
+<body>
+<header class="bar"><div class="bar-in">
+  <h1 id="title">Escritório</h1>
+  <span class="status demo" id="status"><i></i><span id="statusTxt">Demonstração</span></span>
+  <span class="sp"></span>
+  <button class="plain" id="btnDemo">Demonstração</button>
+  <button id="btnReconnect" hidden>Reconectar</button>
+  <button class="filled" id="btnOpen">Abrir projeto</button>
+</div></header>
+
+<div class="wrap">
+  <section class="hero">
+    <h2 id="heroTitle">Escritório dos Agentes</h2>
+    <p id="subtitle">Veja os agentes do Claude Code trabalhando no seu projeto.</p>
+  </section>
+
+  <div class="mapcard">
+    <div class="map" id="map"><canvas id="cv" aria-label="Mapa do escritório com os agentes"></canvas></div>
+    <div class="zoom" role="group" aria-label="Zoom do mapa">
+      <button id="zOut" aria-label="Diminuir zoom">−</button>
+      <button id="zFit" aria-label="Ajustar à tela">Ajustar</button>
+      <button id="zIn" aria-label="Aumentar zoom">+</button>
+    </div>
+  </div>
+
+  <div class="groups">
+    <section class="group"><h3>Linha do tempo</h3><ul class="list" id="feed"></ul></section>
+    <section class="group"><h3>Entregas</h3><ul class="list deliv" id="deliv"><li class="empty">Nenhum arquivo ainda.</li></ul></section>
+  </div>
+  <p class="foot">Roda no seu navegador. Nada do seu projeto é enviado para a internet.</p>
+</div>
+
+<dialog id="setup" aria-labelledby="setupTitle">
+  <div class="sheet-h"><h2 id="setupTitle">Conectar projeto</h2><button class="plain" id="btnClose">Fechar</button></div>
+  <div class="sheet-b">
+    <ol class="steps">
+      <li><span class="n" id="n1">1</span><div><b>Pasta do projeto</b><p>A pasta que tem <code>.claude/agents</code>.</p><button id="pickProject">Escolher pasta</button> <span id="projName" class="note"></span></div></li>
+      <li><span class="n" id="n2">2</span><div><b>Pasta do Claude Code</b><p>Fica em <code>C:\Users\SEU_USUARIO\.claude</code> (Mac: <code>~/.claude</code>). Na janela, cole <code>%USERPROFILE%\.claude</code> na barra de endereço.</p><button id="pickClaude">Escolher pasta .claude</button> <span id="claudeName" class="note"></span></div></li>
+      <li id="sessRow" hidden><span class="n">3</span><div><b>Sessão</b><p>Escolha o histórico do projeto. O marcado com ★ é o mais provável.</p><label for="sessSel" class="note" hidden>Histórico</label><select id="sessSel"></select></div></li>
+    </ol>
+    <div class="err-msg" id="setupErr"></div>
+    <button class="filled" id="btnStart" disabled>Ligar escritório</button>
+    <p class="note">Funciona no Chrome e no Edge (computador). Nada é enviado para a internet.</p>
+  </div>
+</dialog>
+
+<script>
+/* ============================== Utilidades ============================== */
+const $ = s => document.querySelector(s);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const hash = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
+const base = p => (p || "").split(/[\\/]/).pop();
+const short = (s, n = 60) => { s = String(s || "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
+const hhmm = d => d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const PIX = '"Silkscreen", ui-monospace, monospace';
+
+/* ============================== Agentes e salas ============================== */
+const LABELS = { "analista-negocios":"Analista","produto-pm":"Produto PM","ux-ui":"UX/UI","arquiteto":"Arquiteto",
+  "scrum-master":"Scrum","desenvolvedor":"Dev","qa-tester":"QA","seguranca":"Segurança","devops":"DevOps",
+  "marketing":"Marketing","vendas":"Vendas","documentador":"Docs","general-purpose":"Geral","Explore":"Explorador","Plan":"Planejador" };
+const pretty = k => LABELS[k] || k.replace(/[-_]/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+const KNOWN = { "Negócios":["analista-negocios","produto-pm"], "Design":["ux-ui"], "Engenharia":["arquiteto","scrum-master","desenvolvedor"],
+  "Qualidade":["qa-tester","seguranca"], "Operações":["devops"], "Comercial":["marketing","vendas"], "Biblioteca":["documentador"] };
+const BOSS = { key: "__diretor__", name: "Diretor", desc: "Agente principal da sessão" };
+let agents = [], roomsCfg = null;
+
+function groupAgents(list) {
+  const out = [], used = new Set();
+  const add = (name, its) => { for (let i = 0; i < its.length; i += 4) out.push({ name: its.length > 4 ? `${name} ${i / 4 + 1}` : name, items: its.slice(i, i + 4) }); };
+  if (roomsCfg && Array.isArray(roomsCfg.salas)) {
+    for (const s of roomsCfg.salas) { const its = list.filter(a => (s.agentes || []).includes(a.key)); its.forEach(a => used.add(a.key)); if (its.length) add(s.nome || "Sala", its); }
+  } else {
+    for (const [room, keys] of Object.entries(KNOWN)) { const its = list.filter(a => keys.includes(a.key)); its.forEach(a => used.add(a.key)); if (its.length) add(room, its); }
+  }
+  const rest = list.filter(a => !used.has(a.key)); if (rest.length) add("Equipe", rest);
+  return out;
+}
+
+/* ============================== Mundo (grade de tiles) ============================== */
+const T = 16, RW = 13, RH = 11, G = 2, LOBBY = 6;
+const FLOORS = [["#B07A4A","#9C6A3E"],["#8E6A4E","#7D5B42"],["#A8865E","#957352"],["#7E8C9A","#6F7C89"],["#9A7B6B","#88695A"],["#7F946E","#6F8360"],["#A27E9A","#8F6C88"],["#8B8F6A","#7A7E5C"]];
+let W = 0, H = 0, grid = [], rooms = [], stations = new Map(), visitorPool = [], entrance = { x: 1, y: 0 }, delivery = { x: 0, y: 0 }, cols = 4;
+let bg = null; // canvas estático
+
+function buildWorld() {
+  const groups = [{ name: "Diretoria", boss: true, items: [BOSS] }, ...groupAgents(agents), { name: "Visitantes", visitors: true, items: [] }];
+  const wrapW = $("#map").clientWidth || 1200;
+  cols = colsFor(wrapW);
+  const rowsN = Math.ceil(groups.length / cols);
+  const rhOf = g => g.boss ? 11 : (g.visitors || g.items.length <= 2) ? 7 : 11;
+  const rowH = []; groups.forEach((g, i) => { const r = Math.floor(i / cols); rowH[r] = Math.max(rowH[r] || 0, rhOf(g)); });
+  const rowY = []; let acc = G; rowH.forEach((h, r) => { rowY[r] = acc; acc += h + G; });
+  W = cols * RW + (cols + 1) * G; H = acc + LOBBY;
+  grid = Array.from({ length: H }, () => Array(W).fill(0));
+  rooms = []; stations = new Map(); visitorPool = [];
+  groups.forEach((g, i) => {
+    const rx = G + (i % cols) * (RW + G), ry = rowY[Math.floor(i / cols)], RH = rhOf(g);
+    const room = { ...g, rx, ry, rh: RH, floor: g.boss ? null : FLOORS[i % FLOORS.length], deco: [] };
+    for (let x = rx; x < rx + RW; x++) { grid[ry][x] = 1; grid[ry + RH - 1][x] = 1; }
+    for (let y = ry; y < ry + RH; y++) { grid[y][rx] = 1; grid[y][rx + RW - 1] = 1; }
+    for (let x = rx + 5; x <= rx + 7; x++) grid[ry + RH - 1][x] = 0;  // porta
+    room.door = { x: rx + 6, y: ry + RH - 1 };
+    // decoração no topo
+    room.deco.push({ t: "shelf", x: rx + 1, y: ry + 1, w: 3 }); block(rx + 1, ry + 1, 3, 1);
+    room.deco.push({ t: "plant", x: rx + RW - 2, y: ry + 1 }); block(rx + RW - 2, ry + 1, 1, 1);
+    room.deco.push({ t: "plant", x: rx + 1, y: ry + RH - 2 }); block(rx + 1, ry + RH - 2, 1, 1);
+    if (g.boss) {
+      room.deco.push({ t: "bigdesk", x: rx + 4, y: ry + 5, w: 5 }); block(rx + 4, ry + 5, 5, 1);
+      room.deco.push({ t: "guest", x: rx + 5, y: ry + 7 }, { t: "guest", x: rx + 7, y: ry + 7 });
+      room.deco.push({ t: "shelf", x: rx + 8, y: ry + 1, w: 3 }); block(rx + 8, ry + 1, 3, 1);
+      stations.set(BOSS.key, { key: BOSS.key, name: BOSS.name, cx: rx + 6, cy: ry + 4, face: "down", desk: { x: rx + 4, y: ry + 5, w: 5 }, state: "aguardando pedido", kind: "idle", room });
+      delivery = { x: rx + 6, y: ry + 6 };
+    } else {
+      const spots = RH === 7 ? [[2, 3], [7, 3]] : [[2, 3], [7, 3], [2, 7], [7, 7]];
+      spots.forEach(([dx, dy], j) => {
+        const st = { cx: rx + dx + 1, cy: ry + dy + 1, face: "up", desk: { x: rx + dx, y: ry + dy, w: 3 }, state: "livre", kind: "idle", room };
+        block(rx + dx, ry + dy, 3, 1);
+        const a = g.items[j];
+        if (a) { st.key = a.key; st.name = a.name; st.desc = a.desc; stations.set(a.key, st); }
+        else if (g.visitors) { st.key = null; st.name = ""; visitorPool.push(st); }
+        else room.deco.push({ t: "emptydesk", st });
+      });
+    }
+    rooms.push(room);
+  });
+  entrance = { x: 2, y: H - 2 };
+  const ly = H - LOBBY;
+  lobby = { y: ly, items: [{ t: "cooler", x: W - 4, y: ly + 1 }, { t: "vending", x: W - 6, y: ly + 1 }, { t: "sofa", x: 6, y: ly + 1 }, { t: "plant", x: W - 2, y: ly + 1 }] };
+  lobby.items.forEach(it => block(it.x, it.y, it.t === "sofa" ? 3 : 1, 1));
+  drawStatic();
+  resizeCanvas();
+}
+let lobby = null;
+function block(x, y, w, h) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (grid[y + j]) grid[y + j][x + i] = 2; }
+
+/* BFS em grade */
+function path(from, to) {
+  const k = (x, y) => y * W + x, prev = new Map(), q = [[from.x, from.y]]; prev.set(k(from.x, from.y), null);
+  const ok = (x, y) => x >= 0 && y >= 0 && x < W && y < H && (grid[y][x] === 0 || (x === to.x && y === to.y));
+  while (q.length) {
+    const [x, y] = q.shift();
+    if (x === to.x && y === to.y) break;
+    for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) { const nx = x + dx, ny = y + dy; if (ok(nx, ny) && !prev.has(k(nx, ny))) { prev.set(k(nx, ny), [x, y]); q.push([nx, ny]); } }
+  }
+  const out = []; let cur = [to.x, to.y];
+  if (!prev.has(k(to.x, to.y))) return [to];
+  while (cur) { out.unshift({ x: cur[0], y: cur[1] }); cur = prev.get(k(cur[0], cur[1])); }
+  return out.slice(1);
+}
+
+/* ============================== Desenho estático ============================== */
+function px(c, x, y, w, h, col) { c.fillStyle = col; c.fillRect(x, y, w, h); }
+function drawStatic() {
+  bg = document.createElement("canvas"); bg.width = W * T; bg.height = H * T;
+  const c = bg.getContext("2d");
+  // corredor
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    px(c, x * T, y * T, T, T, (x + y) % 2 ? "#C7CCD4" : "#D0D5DC");
+    px(c, x * T, y * T + T - 1, T, 1, "#B7BDC7"); px(c, x * T + T - 1, y * T, 1, T, "#B7BDC7");
+  }
+  // recepção
+  const ly = H - LOBBY;
+  for (let y = ly; y < H; y++) for (let x = 0; x < W; x++) px(c, x * T, y * T, T, T, (x + y) % 2 ? "#E6DCC8" : "#EDE4D2");
+  px(c, 0, ly * T - 3, W * T, 3, "#8B93A3");
+  // salas
+  for (const r of rooms) {
+    for (let y = r.ry + 1; y < r.ry + r.rh - 1; y++) for (let x = r.rx + 1; x < r.rx + RW - 1; x++) {
+      if (r.boss) { px(c, x * T, y * T, T, T, "#3E5C9A"); if ((x + y) % 2) px(c, x * T + 6, y * T + 6, 4, 4, "#46669F"); }
+      else { const [a, b] = r.floor; px(c, x * T, y * T, T, T, a); px(c, x * T, y * T + 7, T, 1, b); px(c, x * T, y * T + 15, T, 1, b); px(c, x * T + ((y % 2) ? 5 : 11), y * T, 1, 7, b); px(c, x * T + ((y % 2) ? 11 : 3), y * T + 8, 1, 7, b); }
+    }
+    if (r.boss) { // tapete
+      const x0 = (r.rx + 3) * T, y0 = (r.ry + 3) * T, w = 7 * T, h = 6 * T;
+      px(c, x0, y0, w, h, "#7A2E3A"); px(c, x0 + 3, y0 + 3, w - 6, h - 6, "#9C3B4A"); px(c, x0 + 6, y0 + 6, w - 12, 1, "#D9A441"); px(c, x0 + 6, y0 + h - 7, w - 12, 1, "#D9A441");
+    }
+    for (let y = r.ry; y < r.ry + r.rh; y++) for (let x = r.rx; x < r.rx + RW; x++) if (grid[y][x] === 1) wall(c, x, y);
+    // placa com nome da sala
+    c.font = `8px ${PIX}`; const label = r.name.toUpperCase(); const tw = c.measureText(label).width + 8;
+    const lx = (r.rx + RW / 2) * T - tw / 2, lyy = r.ry * T + 3;
+    px(c, lx, lyy, tw, 11, "#1D2330"); px(c, lx, lyy + 11, tw, 1, "#0B0E14");
+    c.fillStyle = r.boss ? "#FFD166" : "#E8ECF3"; c.textBaseline = "top"; c.fillText(label, lx + 4, lyy + 2);
+    // tapete da porta
+    px(c, (r.door.x - 1) * T + 2, (r.door.y) * T + 4, 3 * T - 4, 8, "#5B4636");
+    for (const d of r.deco) drawDeco(c, d);
+    for (const s of stationsOf(r)) drawDesk(c, s);
+  }
+  for (const s of visitorPool) drawDesk(c, s);
+  for (const it of lobby.items) drawDeco(c, it);
+  // entrada
+  px(c, (entrance.x - 1) * T, (H - 1) * T + 4, 3 * T, 12, "#3B3F4A"); c.font = `8px ${PIX}`; c.fillStyle = "#FFD166"; c.fillText("ENTRADA", (entrance.x - 1) * T + 4, (H - 1) * T + 6);
+}
+function stationsOf(r) { const out = []; for (const s of stations.values()) if (s.room === r) out.push(s); r.deco.filter(d => d.t === "emptydesk").forEach(d => out.push(d.st)); return out; }
+function wall(c, x, y) { px(c, x * T, y * T, T, T, "#6B7486"); px(c, x * T, y * T, T, 10, "#8A94A6"); px(c, x * T, y * T + 10, T, 1, "#A6AFBF"); px(c, x * T, y * T + T - 1, T, 1, "#4E5566"); }
+function drawDesk(c, s) {
+  const { x, y, w } = s.desk, X = x * T, Y = y * T;
+  if (s.face === "up") {
+    px(c, X + 1, Y + 2, w * T - 2, 12, "#C48A52"); px(c, X + 1, Y + 12, w * T - 2, 4, "#8B5A2B"); px(c, X + 1, Y + 2, w * T - 2, 1, "#D9A46C");
+    px(c, X + w * T / 2 - 8, Y - 4, 16, 11, "#1E2430"); px(c, X + w * T / 2 - 2, Y + 7, 4, 3, "#1E2430"); // monitor
+    px(c, X + w * T / 2 - 7, Y + 10, 14, 2, "#D3D7DE"); // teclado
+    px(c, X + 4, Y + 4, 5, 6, "#F2F2F2"); px(c, X + w * T - 9, Y + 5, 4, 4, "#E9D27A"); // papel e caneca
+    // cadeira
+    const cx = s.cx * T, cy = s.cy * T; px(c, cx + 3, cy + 3, 10, 9, "#2F3B55"); px(c, cx + 2, cy + 10, 12, 4, "#253048"); px(c, cx + 7, cy + 13, 2, 3, "#1A1F2B");
+  } else { // mesa do diretor
+    px(c, X, Y + 1, w * T, 14, "#6B3E22"); px(c, X, Y + 1, w * T, 2, "#8A5530"); px(c, X, Y + 13, w * T, 3, "#4A2A16");
+    px(c, X + 10, Y + 3, 18, 10, "#1E2430"); px(c, X + w * T - 26, Y + 4, 14, 8, "#F2F2F2"); px(c, X + w * T / 2 - 2, Y + 4, 6, 6, "#2E7D32");
+    const cx = s.cx * T, cy = s.cy * T; px(c, cx + 2, cy + 1, 12, 10, "#1A1A1A"); px(c, cx + 3, cy + 2, 10, 8, "#2A2A2A");
+  }
+}
+function drawDeco(c, d) {
+  const X = d.x * T, Y = d.y * T;
+  if (d.t === "shelf") { for (let i = 0; i < d.w; i++) { px(c, X + i * T, Y - 4, T, 20, "#6E4A2E"); px(c, X + i * T + 1, Y - 3, T - 2, 18, "#4E321E");
+      for (let r = 0; r < 2; r++) for (let b = 0; b < 4; b++) px(c, X + i * T + 2 + b * 3, Y - 2 + r * 9, 2, 7, ["#C0392B","#2980B9","#27AE60","#F1C40F","#8E44AD"][(d.x + i + b + r) % 5]); } }
+  else if (d.t === "plant") { px(c, X + 4, Y + 9, 8, 7, "#A0522D"); px(c, X + 3, Y + 9, 10, 2, "#B5653A"); px(c, X + 2, Y, 12, 10, "#2E8B3D"); px(c, X + 5, Y - 3, 6, 5, "#3FA34D"); px(c, X + 1, Y + 3, 3, 4, "#3FA34D"); px(c, X + 12, Y + 2, 3, 4, "#267A33"); }
+  else if (d.t === "bigdesk") drawDesk(c, stations.get(BOSS.key));
+  else if (d.t === "guest") { px(c, X + 3, Y + 3, 10, 10, "#5A2A1E"); px(c, X + 3, Y + 3, 10, 3, "#7A3A2A"); }
+  else if (d.t === "emptydesk") {}
+  else if (d.t === "cooler") { px(c, X + 4, Y - 6, 8, 8, "#9ED3F5"); px(c, X + 3, Y + 2, 10, 14, "#E8E8E8"); px(c, X + 5, Y + 6, 3, 2, "#3B82F6"); px(c, X + 9, Y + 6, 3, 2, "#EF4444"); }
+  else if (d.t === "vending") { px(c, X, Y - 8, T, T + 8, "#B23A48"); px(c, X + 2, Y - 6, 9, 16, "#1E2430"); for (let r = 0; r < 4; r++) px(c, X + 3, Y - 5 + r * 4, 7, 2, ["#F1C40F","#2ECC71","#3498DB","#E67E22"][r]); px(c, X + 12, Y - 2, 2, 6, "#F2F2F2"); }
+  else if (d.t === "sofa") { px(c, X, Y + 2, 3 * T, 13, "#3A6EA5"); px(c, X, Y + 2, 3 * T, 4, "#4F86C6"); px(c, X, Y + 2, 4, 13, "#2E5A88"); px(c, X + 3 * T - 4, Y + 2, 4, 13, "#2E5A88"); }
+}
+
+/* ============================== Bonequinhos ============================== */
+const SHIRTS = ["#3B5BDB","#E8590C","#2B8A3E","#C2255C","#7048E8","#1098AD","#F08C00","#5C940D","#D6336C","#4263EB","#0CA678","#AE3EC9"];
+const SKINS = ["#F1C9A5","#E0AC80","#C68642","#8D5524","#FFDBB4"];
+const HAIRS = ["#2B1B12","#5A3A22","#B08040","#1A1A1A","#8C2F1B","#6B6B6B"];
+const SPR = {
+  down: ["..HHHH..",".HHHHHH.",".HSSSSH.",".SESSES.","..SSSS..",".CCCCCC.","SCCCCCCS","SCCCCCCS",".CCCCCC.",".PPPPPP."],
+  up:   ["..HHHH..",".HHHHHH.",".HHHHHH.",".HHHHHH.","..SSSS..",".CCCCCC.","SCCCCCCS","SCCCCCCS",".CCCCCC.",".PPPPPP."],
+  side: ["..HHHH..",".HHHHHH.",".HHSSSS.",".HSSSES.","..SSSS..","..CCCC..","..CCCSS.","..CCCC..","..CCCC..","..PPPP.."]
+};
+const LEGS = { down: [[".PP..PP.",".KK..KK."],[".PP..PP.","..K..KK."],[".PP..PP.",".KK..K.."]],
+               up:   [[".PP..PP.",".KK..KK."],[".PP..PP.","..K..KK."],[".PP..PP.",".KK..K.."]],
+               side: [["..PP.P..","..KK.KK."],["..PPPP..","...KK..."],[".PP..PP.",".KK...KK"]] };
+function colorsFor(key, boss) { const h = hash(key); return { H: HAIRS[h % HAIRS.length], S: SKINS[(h >> 3) % SKINS.length], E: "#141414", C: boss ? "#1F2633" : SHIRTS[h % SHIRTS.length], P: boss ? "#2B3446" : "#33404F", K: "#141414" }; }
+function drawPerson(c, p, x, y) {
+  const dir = p.dir === "left" || p.dir === "right" ? "side" : p.dir;
+  const rows = SPR[dir].slice(); const legs = LEGS[dir][p.moving ? 1 + (Math.floor(performance.now() / 160) % 2) : 0];
+  const all = p.sitting ? rows.slice(0, 9) : rows.concat(legs);
+  const Z = 2, flip = p.dir === "left", ox = x - 8, oy = y - all.length * Z + (p.sitting ? 4 : 0);
+  if (!p.sitting) { c.fillStyle = "rgba(0,0,0,.25)"; c.fillRect(x - 6, y - 1, 12, 3); }
+  all.forEach((row, ry) => [...row].forEach((ch, rx) => { const col = p.col[ch]; if (col) { c.fillStyle = col; c.fillRect(ox + (flip ? 7 - rx : rx) * Z, oy + ry * Z, Z, Z); } }));
+  if (p.boss && p.dir === "down") { c.fillStyle = "#D63031"; c.fillRect(ox + 7, oy + 11, 2, 7); } // gravata
+}
+
+/* ============================== Estado dinâmico ============================== */
+const people = new Map();
+function spawn(key, at, boss) {
+  const p = { key, x: at.x * T + 8, y: at.y * T + 14, path: [], dir: "up", moving: false, sitting: false, bubble: "", warn: false, col: colorsFor(key, boss), boss, at: null, wait: null };
+  people.set(key, p); return p;
+}
+function tileOf(p) { return { x: Math.floor(p.x / T), y: Math.floor((p.y - 1) / T) }; }
+function goTo(p, tile) {
+  p.sitting = false; p.path = path(tileOf(p), tile); p.target = tile;
+  return new Promise(res => { p.wait = res; if (!p.path.length) { p.wait = null; res(); } });
+}
+function update(dt) {
+  const sp = 130 * dt; // px por segundo ≈ 8 tiles
+  for (const p of people.values()) {
+    if (!p.path.length) { p.moving = false; continue; }
+    const n = p.path[0], tx = n.x * T + 8, ty = n.y * T + 14, dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy);
+    p.moving = true;
+    if (Math.abs(dx) > Math.abs(dy)) p.dir = dx > 0 ? "right" : "left"; else p.dir = dy > 0 ? "down" : "up";
+    if (d <= sp) { p.x = tx; p.y = ty; p.path.shift(); if (!p.path.length) { p.moving = false; const w = p.wait; p.wait = null; w && w(); } }
+    else { p.x += dx / d * sp; p.y += dy / d * sp; }
+  }
+}
+async function sitAt(p, st) { await goTo(p, { x: st.cx, y: st.cy }); p.dir = st.face; p.sitting = true; p.at = st; }
+
+/* ============================== Render ============================== */
+const cv = $("#cv"), ctx = cv.getContext("2d");
+let scale = 3, dpr = 1;
+function resizeCanvas() {
+  if (!W) return;
+  const fitW = $("#map").clientWidth, cssW = fitW * zoom; scale = cssW / (W * T); dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.style.width = cssW + "px"; cv.style.height = (H * T * scale) + "px"; cv.width = Math.round(cssW * dpr); cv.height = Math.round(H * T * scale * dpr);
+}
+function tag(c, text, x, y, bgc, fg, blink) {
+  if (blink && Math.floor(performance.now() / 500) % 2) return;
+  c.font = `7px ${PIX}`; const w = Math.ceil(c.measureText(text).width) + 6;
+  c.fillStyle = "rgba(0,0,0,.35)"; c.fillRect(x - w / 2 + 1, y + 1, w, 10);
+  c.fillStyle = bgc; c.fillRect(x - w / 2, y, w, 10); c.fillStyle = fg; c.textBaseline = "top"; c.fillText(text, x - w / 2 + 3, y + 1.5);
+}
+function bubble(c, text, x, y, warn) {
+  c.font = `7px ${PIX}`; const t = short(text, 28), w = Math.ceil(c.measureText(t).width) + 8;
+  const bx = Math.max(2, Math.min(W * T - w - 2, x - w / 2));
+  c.fillStyle = warn ? "#FFE8A3" : "#FFFFFF"; c.fillRect(bx, y - 12, w, 11); c.fillStyle = warn ? "#B7791F" : "#2B3446";
+  c.fillRect(bx, y - 12, w, 1); c.fillRect(bx, y - 2, w, 1); c.fillRect(bx, y - 12, 1, 11); c.fillRect(bx + w - 1, y - 12, 1, 11);
+  c.fillStyle = warn ? "#FFE8A3" : "#FFFFFF"; c.fillRect(x - 2, y - 2, 4, 2); c.fillStyle = warn ? "#7A4E00" : "#1B1F2A"; c.textBaseline = "top"; c.fillText(t, bx + 4, y - 10.5);
+}
+const STATUS = { busy: ["TRABALHANDO", "#2F9E44", "#FFFFFF"], waiting: ["ESPERANDO VOCÊ", "#C92A2A", "#FFFFFF"], done: ["ENTREGOU", "#3B5BDB", "#FFFFFF"], err: ["ERRO", "#C92A2A", "#FFFFFF"] };
+function render() {
+  if (!bg) return;
+  ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0); ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(bg, 0, 0);
+  const now = performance.now();
+  // monitores e nomes das mesas
+  const all = [...stations.values(), ...visitorPool];
+  for (const s of all) {
+    if (s.face !== "up") continue;
+    const mx = s.desk.x * T + s.desk.w * T / 2 - 7, my = s.desk.y * T - 3;
+    const on = s.kind === "busy" || s.kind === "waiting";
+    ctx.fillStyle = on ? ((Math.floor(now / 300) % 2) ? "#6FC3FF" : "#5AB2F0") : "#2B3446"; ctx.fillRect(mx, my, 14, 9);
+    if (on) { ctx.fillStyle = "#DDF3FF"; for (let i = 0; i < 3; i++) ctx.fillRect(mx + 2, my + 2 + i * 2, 4 + ((now / 120 + i * 3) % 8), 1); }
+    if (s.name && !people.has(s.key)) { ctx.font = `6px ${PIX}`; ctx.fillStyle = "rgba(255,255,255,.75)"; ctx.textBaseline = "top"; const t = s.name.toUpperCase(); ctx.fillText(t, s.cx * T + 8 - ctx.measureText(t).width / 2, s.cy * T + 17); }
+    const st = STATUS[s.kind]; if (st && s.name) tag(ctx, st[0], s.cx * T + 8, s.cy * T + (people.has(s.key) ? 25 : 27), st[1], st[2], s.kind === "waiting");
+  }
+  const bs = stations.get(BOSS.key); if (bs) { const st = STATUS[bs.kind]; if (st) tag(ctx, st[0], bs.cx * T + 8, (bs.cy + 2) * T + 2, st[1], st[2], bs.kind === "waiting"); }
+  // pessoas (ordenadas por y)
+  const ps = [...people.values()].sort((a, b) => a.y - b.y);
+  for (const p of ps) drawPerson(ctx, p, Math.round(p.x), Math.round(p.y));
+  for (const p of ps) {
+    const name = p.boss ? "DIRETOR" : (stations.get(p.key)?.name || p.key.replace(/^visit:/, "")).toUpperCase();
+    ctx.font = `6px ${PIX}`; const w = ctx.measureText(name).width + 4;
+    ctx.fillStyle = "rgba(15,18,26,.85)"; ctx.fillRect(p.x - w / 2, p.y + 1, w, 8); ctx.fillStyle = p.boss ? "#FFD166" : "#E8ECF3"; ctx.textBaseline = "top"; ctx.fillText(name, p.x - w / 2 + 2, p.y + 2);
+    if (p.bubble) bubble(ctx, p.bubble, p.x, p.y - (p.sitting ? 20 : 26), p.warn);
+  }
+  hud();
+}
+function hud() {
+  const ly = (H - LOBBY) * T, x = W * T - 150, y = ly + 2 * T + 4;
+  if (x < 120) return;
+  ctx.fillStyle = "rgba(10,14,22,.92)"; ctx.fillRect(x, y, 144, 52); ctx.fillStyle = "#4C6FFF"; ctx.fillRect(x, y, 144, 1); ctx.fillRect(x, y + 51, 144, 1); ctx.fillRect(x, y, 1, 52); ctx.fillRect(x + 143, y, 1, 52);
+  ctx.font = `7px ${PIX}`; ctx.textBaseline = "top"; ctx.fillStyle = "#9FB3FF"; ctx.fillText("PAINEL DE CONTROLE", x + 6, y + 4);
+  const active = [...people.values()].filter(p => !p.boss).length, boss = stations.get(BOSS.key);
+  const state = boss?.kind === "waiting" ? ["AGUARDANDO VOCÊ", "#FF8787"] : active || boss?.kind === "busy" ? ["OPERANDO", "#69DB7C"] : ["OCIOSO", "#9AA5B8"];
+  ctx.fillStyle = "#E8ECF3"; ctx.fillText("AGENTES ATIVOS: " + active, x + 6, y + 16); ctx.fillText("ENTREGAS: " + delivSeen.size, x + 6, y + 27);
+  ctx.fillText("ESTADO: ", x + 6, y + 38); ctx.fillStyle = state[1]; ctx.fillText(state[0], x + 6 + ctx.measureText("ESTADO: ").width, y + 38);
+}
+let last = performance.now();
+function loop(t) { const dt = Math.min(.05, (t - last) / 1000); last = t; update(dt); render(); requestAnimationFrame(loop); }
+function colsFor(w) { return w < 520 ? 1 : w < 860 ? 2 : w < 1240 ? 3 : 4; }
+let rzT; window.addEventListener("resize", () => { clearTimeout(rzT); rzT = setTimeout(() => { if (colsFor($("#map").clientWidth) !== cols) rebuildKeep(); else resizeCanvas(); }, 150); });
+/* zoom e arrastar */
+let zoom = 1;
+function setZoom(z) { const m = $("#map"); const cx = (m.scrollLeft + m.clientWidth / 2) / m.scrollWidth, cy = (m.scrollTop + m.clientHeight / 2) / m.scrollHeight;
+  zoom = Math.max(1, Math.min(4, z)); resizeCanvas(); m.scrollLeft = cx * m.scrollWidth - m.clientWidth / 2; m.scrollTop = cy * m.scrollHeight - m.clientHeight / 2; }
+$("#zIn").onclick = () => setZoom(zoom * 1.4); $("#zOut").onclick = () => setZoom(zoom / 1.4); $("#zFit").onclick = () => setZoom(1);
+(() => { const m = $("#map"); let d = null;
+  m.addEventListener("pointerdown", e => { if (e.pointerType !== "mouse" || zoom === 1) return; d = { x: e.clientX, y: e.clientY, l: m.scrollLeft, t: m.scrollTop }; m.classList.add("drag"); m.setPointerCapture(e.pointerId); });
+  m.addEventListener("pointermove", e => { if (!d) return; m.scrollLeft = d.l - (e.clientX - d.x); m.scrollTop = d.t - (e.clientY - d.y); });
+  const end = () => { d = null; m.classList.remove("drag"); }; m.addEventListener("pointerup", end); m.addEventListener("pointercancel", end);
+  m.addEventListener("wheel", e => { if (!e.ctrlKey) return; e.preventDefault(); setZoom(zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15)); }, { passive: false });
+})();
+function rebuildKeep() {
+  const keep = [...people.values()];
+  buildWorld(); people.clear();
+  for (const p of keep) { const st = p.boss ? stations.get(BOSS.key) : stations.get(p.key) || visitorPool.find(v => v.key === p.key); if (!st) continue; const np = spawn(p.key, { x: st.cx, y: st.cy }, p.boss); np.bubble = p.bubble; np.warn = p.warn; np.dir = st.face; np.sitting = true; np.at = st; }
+}
+
+/* ============================== Ações (ponte com o motor) ============================== */
+function stationFor(key) { return stations.get(key) || visitorPool.find(v => v.key === key); }
+function resetOffice() { buildWorld(); people.clear(); const st = stations.get(BOSS.key); const b = spawn(BOSS.key, { x: st.cx, y: st.cy }, true); b.dir = "down"; b.sitting = true; setDesk(BOSS.key, "aguardando pedido", "idle"); }
+async function enter(key) {
+  const st = stationFor(key); if (!st) return;
+  let p = people.get(key); if (!p) p = spawn(key, entrance, false);
+  await sitAt(p, st);
+}
+async function leave(key, ok) {
+  const p = people.get(key); if (!p) return;
+  say(key, ok ? "Entregue!" : "Deu erro…", !ok);
+  await goTo(p, delivery); p.dir = "up"; await sleep(800); say(key, "");
+  await goTo(p, entrance); people.delete(key);
+}
+function say(key, txt, warn) { const p = people.get(key); if (!p) return; p.bubble = txt || ""; p.warn = !!warn; }
+function setDesk(key, txt, kind) { const s = stationFor(key); if (!s) return; s.state = txt; s.kind = kind || "idle"; }
+function ensureVisitor(key, name) {
+  if (stationFor(key)) return;
+  const free = visitorPool.find(v => !v.key || !people.has(v.key)) || visitorPool[0];
+  if (free) { free.key = key; free.name = name; free.kind = "idle"; }
+}
+
+/* ============================== Linha do tempo e entregas ============================== */
+const delivSeen = new Set();
+function log(html, cls, when = new Date()) {
+  const li = document.createElement("li"); li.innerHTML = `<time>${hhmm(when)}</time><span class="${cls || ""}">${html}</span>`;
+  const f = $("#feed"); f.prepend(li); while (f.children.length > 200) f.lastChild.remove();
+}
+function deliver(path, who) {
+  if (!path || delivSeen.has(path)) return; delivSeen.add(path);
+  const ul = $("#deliv"); if (ul.querySelector(".empty")) ul.innerHTML = "";
+  const li = document.createElement("li"); li.innerHTML = "<span></span><span></span>";
+  li.firstChild.textContent = path.replace(/^.*?(docs[\\/])/, "$1"); li.firstChild.title = path; li.lastChild.textContent = who; ul.prepend(li);
+}
+
+/* ============================== Ferramentas → ações ============================== */
+function describe(name, input = {}) {
+  const n = name || "";
+  if (/^(Read|NotebookRead)$/.test(n)) return ["Lendo " + base(input.file_path || input.notebook_path), "busy"];
+  if (/^(Grep|Glob|LS)$/.test(n)) return ["Procurando " + short(input.pattern || input.path || "", 18), "busy"];
+  if (n === "Write") return ["Escrevendo " + base(input.file_path), "busy"];
+  if (/^(Edit|MultiEdit|NotebookEdit)$/.test(n)) return ["Editando " + base(input.file_path || input.notebook_path), "busy"];
+  if (n === "Bash") return ["Terminal: " + short(input.command, 22), "busy"];
+  if (n === "WebSearch") return ["Pesquisando: " + short(input.query, 18), "busy"];
+  if (n === "WebFetch") { let h = ""; try { h = new URL(input.url).host; } catch {} return ["Lendo " + h, "busy"]; }
+  if (n === "TodoWrite") return ["Organizando tarefas", "busy"];
+  if (n === "AskUserQuestion") return ["Tenho uma pergunta!", "waiting"];
+  if (n === "ExitPlanMode") return ["Plano pronto: aprove", "waiting"];
+  if (/^mcp__/.test(n)) return ["Usando " + n.split("__").pop(), "busy"];
+  return ["Usando " + n, "busy"];
+}
+const isTask = n => n === "Task" || n === "Agent";
+function agentName(type) { const a = agents.find(x => x.key === type); return a ? a.name : pretty(type || "general-purpose"); }
+
+/* ============================== Motor de eventos ============================== */
+const tasks = new Map(), uuidAgent = new Map();
+let liveAnimate = false, taskSeq = 0;
+function deskKeyFor(type) { if (agents.some(a => a.key === type)) return type; const k = "visit:" + (type || "geral"); ensureVisitor(k, pretty(type || "general-purpose")); return k; }
+function nameOf(key) { return key === BOSS.key ? "Diretor" : (stationFor(key)?.name || key); }
+async function onSubStart(id, type, desc, prompt, when) {
+  const key = deskKeyFor(type);
+  tasks.set(id, { type, key, prompt: (prompt || "").slice(0, 160), seq: ++taskSeq });
+  setDesk(key, desc || "trabalhando", "busy"); setDesk(BOSS.key, "delegando", "busy");
+  log(`<b>${esc(agentName(type))}</b> entrou: ${esc(short(desc || prompt, 80))}`, "", when);
+  if (liveAnimate) { say(BOSS.key, "Chamando " + agentName(type)); const e = enter(key); say(key, "A caminho…"); await e; say(key, short(desc || "Começando", 26)); }
+}
+async function onSubEnd(id, isErr, when) {
+  const t = tasks.get(id); if (!t) return; tasks.delete(id);
+  setDesk(t.key, isErr ? "erro" : "entregou", isErr ? "err" : "done");
+  log(`<b>${esc(agentName(t.type))}</b> ${isErr ? "terminou com erro" : "terminou e entregou"}`, isErr ? "err" : "", when);
+  if (liveAnimate) await leave(t.key, !isErr);
+}
+function onTool(who, name, input, when) {
+  const [txt, kind] = describe(name, input), key = who || BOSS.key;
+  setDesk(key, txt, kind);
+  if (liveAnimate) say(key, txt, kind === "waiting");
+  if (/^(Write|Edit|MultiEdit)$/.test(name) && input.file_path) deliver(input.file_path, nameOf(key));
+  log(`<b>${esc(nameOf(key))}</b>: ${esc(txt)}`, "", when);
+}
+function onUser(text, when) { log(`<b>Você</b>: ${esc(short(text, 90))}`, "", when); setDesk(BOSS.key, "trabalhando", "busy"); if (liveAnimate) say(BOSS.key, "Recebi seu pedido!"); }
+function onTurnEnd(when) {
+  if (tasks.size) return;
+  setDesk(BOSS.key, "aguardando você", "waiting");
+  if (liveAnimate) say(BOSS.key, "Pronto! Sua vez.", true);
+  log("<b>Diretor</b> terminou e aguarda você", "", when);
+}
+function textOf(content) { if (typeof content === "string") return content; if (Array.isArray(content)) return content.filter(c => c.type === "text").map(c => c.text).join(" "); return ""; }
+function matchTaskByPrompt(txt) {
+  const t = (txt || "").slice(0, 160); let best = null;
+  for (const [id, v] of tasks) if (v.prompt && t && (t.startsWith(v.prompt.slice(0, 80)) || v.prompt.startsWith(t.slice(0, 80)))) if (!best || v.seq < best.v.seq) best = { id, v };
+  if (!best) for (const [id, v] of tasks) if (![...uuidAgent.values()].includes(v.key) && (!best || v.seq < best.v.seq)) best = { id, v };
+  return best ? best.v.key : null;
+}
+async function handleLine(obj, sourceAgent) {
+  if (!obj || !obj.message) return;
+  const when = new Date(obj.timestamp || Date.now()), content = obj.message.content, side = !!obj.isSidechain || !!sourceAgent;
+  let who = BOSS.key;
+  if (side) {
+    who = sourceAgent || uuidAgent.get(obj.parentUuid) || null;
+    if (!who && obj.type === "user") who = matchTaskByPrompt(textOf(content));
+    if (!who) { const lastT = [...tasks.values()].sort((a, b) => b.seq - a.seq)[0]; who = lastT ? lastT.key : BOSS.key; }
+    if (obj.uuid) uuidAgent.set(obj.uuid, who);
+  }
+  if (obj.type === "user") {
+    if (Array.isArray(content) && content.some(c => c.type === "tool_result")) {
+      for (const c of content) if (c.type === "tool_result" && tasks.has(c.tool_use_id)) await onSubEnd(c.tool_use_id, !!c.is_error, when);
+      return;
+    }
+    if (!side) { const t = textOf(content); if (t && !/^<(command|local-command|system)/.test(t.trim())) onUser(t, when); }
+    return;
+  }
+  if (obj.type === "assistant" && Array.isArray(content)) {
+    let hadTool = false;
+    for (const c of content) {
+      if (c.type !== "tool_use") continue; hadTool = true;
+      if (!side && isTask(c.name)) await onSubStart(c.id, c.input?.subagent_type || "general-purpose", c.input?.description, c.input?.prompt, when);
+      else onTool(who, c.name, c.input || {}, when);
+    }
+    if (!hadTool && !side && obj.message.stop_reason === "end_turn") onTurnEnd(when);
+  }
+}
+
+/* ============================== Leitura das pastas (Chrome/Edge) ============================== */
+const fs = { project: null, claude: null, sessDir: null, mainFile: null, offset: 0, buf: "", subs: new Map(), timer: null, mainName: "" };
+const supported = "showDirectoryPicker" in window;
+function idb() { return new Promise((res, rej) => { const r = indexedDB.open("escritorio-agentes", 1); r.onupgradeneeded = () => r.result.createObjectStore("h"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function saveHandle(k, h) { try { const db = await idb(); db.transaction("h", "readwrite").objectStore("h").put(h, k); } catch {} }
+async function loadHandle(k) { try { const db = await idb(); return await new Promise(res => { const q = db.transaction("h").objectStore("h").get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); } catch { return null; } }
+async function getDir(dir, name) { try { return await dir.getDirectoryHandle(name); } catch { return null; } }
+async function readText(dir, name) { try { return await (await (await dir.getFileHandle(name)).getFile()).text(); } catch { return null; } }
+function parseFront(md) { const m = md.match(/^---\s*\r?\n([\s\S]*?)\r?\n---/); const out = {}; if (m) for (const line of m[1].split(/\r?\n/)) { const i = line.indexOf(":"); if (i > 0) out[line.slice(0, i).trim()] = line.slice(i + 1).trim().replace(/^["']|["']$/g, ""); } return out; }
+async function loadAgents() {
+  agents = []; roomsCfg = null;
+  const cl = await getDir(fs.project, ".claude"), ag = cl && await getDir(cl, "agents");
+  if (cl) { const cfg = await readText(cl, "office.json"); if (cfg) try { roomsCfg = JSON.parse(cfg); } catch {} }
+  if (ag) for await (const [n, h] of ag.entries()) {
+    if (h.kind !== "file" || !n.endsWith(".md")) continue;
+    const fm = parseFront(await (await h.getFile()).text()); const key = fm.name || n.replace(/\.md$/, "");
+    agents.push({ key, name: pretty(key), desc: fm.description || "" });
+  }
+  agents.sort((a, b) => a.key.localeCompare(b.key));
+}
+async function listSessions() {
+  let projects = await getDir(fs.claude, "projects"); if (!projects && fs.claude.name === "projects") projects = fs.claude;
+  if (!projects) throw new Error("Não achei a pasta 'projects' dentro da pasta escolhida. Escolha a pasta .claude.");
+  const want = fs.project.name.replace(/[^a-zA-Z0-9]/g, "-").toLowerCase(), all = [];
+  for await (const [n, h] of projects.entries()) {
+    if (h.kind !== "directory") continue; let latest = 0;
+    for await (const [fn, fh] of h.entries()) if (fh.kind === "file" && fn.endsWith(".jsonl")) latest = Math.max(latest, (await fh.getFile()).lastModified);
+    all.push({ n, h, latest, match: n.toLowerCase().endsWith("-" + want) || n.toLowerCase() === want });
+  }
+  return all.sort((a, b) => (b.match - a.match) || (b.latest - a.latest));
+}
+async function newestJsonl(dir) { let best = null; for await (const [n, h] of dir.entries()) if (h.kind === "file" && n.endsWith(".jsonl")) { const f = await h.getFile(); if (!best || f.lastModified > best.t) best = { n, h, t: f.lastModified }; } return best; }
+async function readNew(st, handle, agentKey) {
+  const f = await handle.getFile(); if (f.size < st.offset) { st.offset = 0; st.buf = ""; } if (f.size === st.offset) return;
+  const chunk = await f.slice(st.offset).text(); st.offset = f.size;
+  const lines = (st.buf + chunk).split("\n"); st.buf = lines.pop();
+  for (const l of lines) { if (!l.trim()) continue; let o; try { o = JSON.parse(l); } catch { continue; } await handleLine(o, agentKey); }
+}
+async function pollSubagents() {
+  if (!fs.mainName) return;
+  const sdir = await getDir(fs.sessDir, fs.mainName.replace(/\.jsonl$/, "")), sub = sdir && await getDir(sdir, "subagents"); if (!sub) return;
+  for await (const [n, h] of sub.entries()) {
+    if (h.kind !== "file" || !n.endsWith(".jsonl")) continue;
+    let st = fs.subs.get(n);
+    if (!st) { let key = null; for (const l of (await (await h.getFile()).slice(0, 20000).text()).split("\n").slice(0, 6)) { try { const o = JSON.parse(l); if (o.type === "user") { key = matchTaskByPrompt(textOf(o.message?.content)); break; } } catch {} } st = { offset: 0, buf: "", key }; fs.subs.set(n, st); }
+    if (st.key) await readNew(st, h, st.key);
+  }
+}
+let tick = 0;
+async function poll() {
+  try {
+    if (++tick % 5 === 0) { const nb = await newestJsonl(fs.sessDir); if (nb && nb.n !== fs.mainName) { fs.mainName = nb.n; fs.mainFile = nb.h; fs.offset = 0; fs.buf = ""; log("Nova sessão do Claude Code detectada"); } }
+    const st = { offset: fs.offset, buf: fs.buf }; await readNew(st, fs.mainFile, null); fs.offset = st.offset; fs.buf = st.buf; await pollSubagents();
+  } catch (e) { $("#setupErr").textContent = "Erro lendo o histórico: " + e.message; }
+}
+async function startLive() {
+  stopDemo(); await loadAgents(); resetOffice();
+  $("#feed").innerHTML = ""; $("#deliv").innerHTML = '<li class="empty">Nenhum arquivo ainda.</li>'; delivSeen.clear();
+  tasks.clear(); uuidAgent.clear(); fs.subs.clear();
+  $("#heroTitle").textContent = fs.project.name; $("#subtitle").textContent = `${agents.length} agente(s) encontrados em .claude/agents.`;
+  setStatus("live", "Ao vivo");
+  const nb = await newestJsonl(fs.sessDir);
+  if (nb) {
+    fs.mainName = nb.n; fs.mainFile = nb.h; liveAnimate = false;
+    const st = { offset: 0, buf: "" }; await readNew(st, nb.h, null); fs.offset = st.offset; fs.buf = st.buf; await pollSubagents();
+    for (const t of tasks.values()) { const s = stationFor(t.key); if (s) { const p = spawn(t.key, { x: s.cx, y: s.cy }, false); p.dir = "up"; p.sitting = true; } }
+    log("Conectado. Mostrando a sessão mais recente.");
+  } else log("Nenhuma sessão ainda. Rode o Claude Code nesse projeto.");
+  liveAnimate = true; clearInterval(fs.timer); fs.timer = setInterval(poll, 1000); closeSetup();
+}
+
+/* ============================== Botões ============================== */
+function setStatus(kind, txt) { $("#status").className = "status " + kind; $("#statusTxt").textContent = txt; }
+function openSetup() { const d = $("#setup"); if (!d.open) d.showModal(); if (!supported) $("#setupErr").textContent = "Este navegador não permite ler pastas. Abra no Chrome ou no Edge, no computador."; }
+function closeSetup() { const d = $("#setup"); if (d.open) d.close(); }
+$("#btnOpen").onclick = openSetup; $("#btnClose").onclick = closeSetup;
+$("#pickProject").onclick = async () => { try { fs.project = await showDirectoryPicker({ id: "proj", mode: "read" }); $("#projName").textContent = fs.project.name; $("#n1").classList.add("ok"); $("#n1").textContent = "✓"; saveHandle("project", fs.project); await maybeList(); } catch (e) { if (e.name !== "AbortError") $("#setupErr").textContent = e.message; } };
+$("#pickClaude").onclick = async () => { try { fs.claude = await showDirectoryPicker({ id: "claude", mode: "read" }); $("#claudeName").textContent = fs.claude.name; $("#n2").classList.add("ok"); $("#n2").textContent = "✓"; saveHandle("claude", fs.claude); await maybeList(); } catch (e) { if (e.name !== "AbortError") $("#setupErr").textContent = e.message; } };
+let sessions = [];
+async function maybeList() {
+  $("#setupErr").textContent = ""; if (!fs.project || !fs.claude) return;
+  try {
+    sessions = await listSessions(); const sel = $("#sessSel"); sel.innerHTML = "";
+    sessions.forEach((s, i) => { const o = document.createElement("option"); o.value = i; o.textContent = (s.match ? "★ " : "") + s.n + (s.latest ? " — " + new Date(s.latest).toLocaleString("pt-BR") : ""); sel.appendChild(o); });
+    $("#sessRow").hidden = !sessions.length; $("#btnStart").disabled = !sessions.length; if (!sessions.length) $("#setupErr").textContent = "Nenhum histórico encontrado. Rode o Claude Code ao menos uma vez nesse projeto.";
+  } catch (e) { $("#setupErr").textContent = e.message; }
+}
+$("#btnStart").onclick = async () => { const s = sessions[+$("#sessSel").value]; if (!s) return; fs.sessDir = s.h; saveHandle("sess", s.n); await startLive(); };
+$("#btnReconnect").onclick = async () => {
+  try {
+    for (const h of [fs.project, fs.claude]) if ((await h.requestPermission({ mode: "read" })) !== "granted") throw new Error("permissão negada");
+    const name = await loadHandle("sess"); sessions = await listSessions(); const s = sessions.find(x => x.n === name) || sessions[0]; if (!s) throw new Error("histórico não encontrado");
+    fs.sessDir = s.h; $("#btnReconnect").hidden = true; await startLive();
+  } catch (e) { openSetup(); $("#setupErr").textContent = "Não deu para reconectar: " + e.message; }
+};
+(async () => { if (!supported) return; const p = await loadHandle("project"), c = await loadHandle("claude"); if (p && c) { fs.project = p; fs.claude = c; $("#btnReconnect").hidden = false; $("#btnReconnect").textContent = "Reconectar " + p.name; } })();
+
+/* ============================== Demonstração ============================== */
+const DEMO_AGENTS = ["analista-negocios","produto-pm","ux-ui","arquiteto","scrum-master","desenvolvedor","qa-tester","seguranca","devops","marketing","vendas","documentador"].map(key => ({ key, name: pretty(key), desc: "" }));
+let demoRun = 0;
+function stopDemo() { demoRun++; }
+async function demo() {
+  clearInterval(fs.timer); const run = ++demoRun, ok = () => run === demoRun;
+  agents = DEMO_AGENTS; roomsCfg = null; resetOffice(); tasks.clear(); uuidAgent.clear(); delivSeen.clear();
+  $("#feed").innerHTML = ""; $("#deliv").innerHTML = '<li class="empty">Nenhum arquivo ainda.</li>';
+  $("#heroTitle").textContent = "Escritório dos Agentes"; $("#subtitle").textContent = "Demonstração com os 12 agentes do pacote empresa-ia.";
+  setStatus("demo", "Demonstração"); liveAnimate = true;
+  const S = [
+    async () => onUser("/kickoff app de vocabulário de inglês com áudio"),
+    async () => { onTool(null, "TodoWrite", {}); await sleep(1000); },
+    async () => { await onSubStart("d1", "analista-negocios", "Pesquisa de mercado", "p1"); },
+    async () => { onTool("analista-negocios", "WebSearch", { query: "apps de vocabulário" }); await sleep(1600); onTool("analista-negocios", "Write", { file_path: "docs/brief.md" }); await sleep(1400); },
+    async () => { onSubEnd("d1", false); await sleep(400); await onSubStart("d2", "produto-pm", "Escrever o PRD", "p2"); onTool("produto-pm", "Read", { file_path: "docs/brief.md" }); await sleep(1500); onTool("produto-pm", "Write", { file_path: "docs/prd.md" }); await sleep(1300); },
+    async () => { await onSubEnd("d2", false); onTool(null, "AskUserQuestion", {}); await sleep(2600); },
+    async () => { onUser("aprovado"); await sleep(500); },
+    async () => { onSubStart("d3", "ux-ui", "Fluxos e telas", "p3"); onSubStart("d4", "arquiteto", "Arquitetura", "p4"); await onSubStart("d5", "marketing", "Posicionamento", "p5"); },
+    async () => { onTool("ux-ui", "Write", { file_path: "docs/ux.md" }); onTool("arquiteto", "WebFetch", { url: "https://supabase.com/docs" }); onTool("marketing", "WebSearch", { query: "concorrentes Anki" }); await sleep(2200); onTool("arquiteto", "Write", { file_path: "docs/arquitetura.md" }); onTool("marketing", "Write", { file_path: "docs/marketing.md" }); await sleep(1500); },
+    async () => { onSubEnd("d3", false); onSubEnd("d5", false); await onSubEnd("d4", false); },
+    async () => { await onSubStart("d6", "desenvolvedor", "Implementar T-001", "p6"); onTool("desenvolvedor", "Bash", { command: "npm create vite@latest" }); await sleep(1800); onTool("desenvolvedor", "Write", { file_path: "src/App.jsx" }); await sleep(1200); },
+    async () => { await onSubStart("d7", "qa-tester", "Testar T-001", "p7"); onTool("qa-tester", "Bash", { command: "npx vitest run" }); await sleep(1800); onTool("qa-tester", "Write", { file_path: "docs/testes.md" }); await sleep(1000); },
+    async () => { onSubEnd("d6", false); await onSubEnd("d7", false); },
+    async () => onTurnEnd(),
+  ];
+  await sleep(500);
+  for (const s of S) { if (!ok()) return; await s(); if (!ok()) return; await sleep(600); }
+}
+$("#btnDemo").onclick = () => demo();
+
+/* ============================== Início ============================== */
+(document.fonts && document.fonts.ready ? Promise.race([document.fonts.ready, sleep(1500)]) : Promise.resolve()).then(() => { demo(); requestAnimationFrame(loop); });
+</script>
+</body>
+</html>
